@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Language Translator</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 32px 16px; font-family: "Segoe UI", system-ui, sans-serif; background: #eef1f6; color: #14213d; }
+  main { max-width: 900px; margin: auto; }
+  .panes { display: grid; grid-template-columns: 1fr 1fr; border: 2px solid #14213d; background: #fff; }
+  .pane { padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .pane + .pane { border-left: 2px solid #14213d; background: #fff6d6; }
+  select, textarea, button { font: inherit; color: inherit; }
+  select { padding: 8px; border: 1px solid #8892a6; background: #fff; }
+  textarea { min-height: 220px; border: 0; resize: vertical; background: transparent; font-size: 1.15rem; }
+  .actions { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+  button { padding: 10px 22px; border: 2px solid #14213d; background: #fff; cursor: pointer; }
+  #go { background: #14213d; color: #fff; }
+  button:disabled { opacity: .5; cursor: wait; }
+  #status { min-height: 1.5em; }
+  @media (max-width: 640px) { .panes { grid-template-columns: 1fr; } .pane + .pane { border-left: 0; border-top: 2px solid #14213d; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Language Translator</h1>
+  <div class="panes">
+    <section class="pane">
+      <select id="source" aria-label="Translate from">
+        <option value="auto">Detect language</option>
+        {% for name, code in languages.items() %}<option value="{{ code }}">{{ name|title }}</option>{% endfor %}
+      </select>
+      <textarea id="input" maxlength="{{ max_chars }}" placeholder="Type or paste text" aria-label="Text to translate"></textarea>
+    </section>
+    <section class="pane">
+      <select id="target" aria-label="Translate to">
+        {% for name, code in languages.items() %}<option value="{{ code }}" {% if code == "hi" %}selected{% endif %}>{{ name|title }}</option>{% endfor %}
+      </select>
+      <textarea id="output" readonly placeholder="Translation" aria-label="Translation"></textarea>
+    </section>
+  </div>
+  <div class="actions">
+    <button id="go">Translate</button>
+    <button id="copy">Copy translation</button>
+  </div>
+  <p id="status" role="status"></p>
+</main>
+<script>
+  const $ = id => document.getElementById(id);
+
+  $("go").onclick = async () => {
+    $("go").disabled = true;
+    $("output").value = "";
+    $("status").textContent = "Translating...";
+    try {
+      const res = await fetch("/translate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: $("input").value, source: $("source").value, target: $("target").value })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      $("output").value = data.translation;
+      $("status").textContent = "";
+    } catch (err) {
+      $("status").textContent = err.message;
+    } finally {
+      $("go").disabled = false;
+    }
+  };
+
+  $("copy").onclick = async () => {
+    if (!$("output").value) return;
+    try {
+      await navigator.clipboard.writeText($("output").value);
+      $("status").textContent = "Translation copied.";
+    } catch {
+      $("status").textContent = "Could not copy. Select the text and copy it manually.";
+    }
+  };
+</script>
+</body>
+</html>
